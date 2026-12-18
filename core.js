@@ -48,6 +48,9 @@
       case "join":
         if (isName(e.by)) S.online[e.by] = ts;
         break;
+      case "leave":    // Spielleiter gibt eine Funktion wieder frei (z. B. Handy gewechselt)
+        if (isName(e.who)) delete S.online[e.who];
+        break;
       case "turn":
         if (S.current == null && (e.who == null || isName(e.who))) S.turn = e.who == null ? null : e.who;
         break;

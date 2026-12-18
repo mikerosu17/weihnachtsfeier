@@ -4,6 +4,7 @@
    ===================================================================== */
 window.CONFIG = {
   titel: "Offiziers-Weihnachtsfeier 2026",
+  verband: "Jägerbataillon 17",   // steht auf dem Startbildschirm unter dem Abzeichen
 
   // Alle Offiziere, inkl. Spielleiter. Reihenfolge = Reihenfolge der Vorschläge „Wer zieht?“.
   spieler: [

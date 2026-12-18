@@ -13,13 +13,11 @@
   <header>
     <div class="kicker" id="kicker"></div>
     <h1>🎁 Wer ist es? 🎄</h1>
-    <p class="small">Weihnachtliche Lagebesprechung · Gut zuhören, schnell tippen!</p>
   </header>
 
   <div class="bar">
     <span class="dot" id="conn" title="Live-Verbindung"></span>
     <div class="grow">Du bist: <b id="meName">–</b></div>
-    <button id="changeMe">ändern</button>
   </div>
 
   <main id="main"></main>
@@ -28,11 +26,22 @@
   <div class="checker" style="margin-top:18px"></div>
 </div>
 
+<div class="splash" id="splash">
+  <div class="splash-bg"></div>
+  <div class="splash-in">
+    <img class="crest" src="img/logo.jpg" alt="Verbandsabzeichen">
+    <div class="kicker" id="splashKicker"></div>
+    <h1 class="splash-title">Frohe Weihnachten,<br>Kameraden!</h1>
+    <p class="splash-sub" id="splashSub"></p>
+    <button class="btn gold big" id="splashBtn">Antreten! 🎖️</button>
+  </div>
+</div>
+
 <div class="overlay" id="whoOv">
   <div class="dialog">
     <span class="tag">MELDUNG</span>
     <h2>Wer meldet sich?</h2>
-    <p class="small">Wähle deine Funktion. Deine Tipps werden darunter gezählt.</p>
+    <p class="small">Wähle deine Funktion. <b>Achtung:</b> Die Wahl gilt für das ganze Spiel und kann danach nicht mehr geändert werden.</p>
     <label for="whoSel">Ich bin …</label>
     <select id="whoSel"></select>
     <button class="btn" id="whoBtn">Zur Stelle! 🎅</button>
@@ -64,26 +73,43 @@
       if (live && e.by !== me) navigator.vibrate && navigator.vibrate(120);
     }
     if (e && (e.t === "reset" || e.t === "cancel")) for (const k in openLocal) if (!S.boxes[k]) delete openLocal[k];
+    // Vom Spielleiter freigegeben (nur live, nicht beim Nachladen der Historie): neu melden
+    if (e && e.t === "leave" && me && e.who === me && Math.abs(Date.now() - ts) < 5000) {
+      me = null; localStorage.removeItem(ME_KEY); toast("Der Spielleiter hat deine Funktion freigegeben."); showWho();
+    }
+    if (e && (e.t === "join" || e.t === "leave" || e.t === "reset") && !me && $("whoOv").classList.contains("show")) fillWho();
     scheduleRender();
   }
   const game = connect(onChange, (ok) => $("conn").classList.toggle("on", ok), toast);
   const send = (e) => game.send(e).catch(() => {});
 
   /* ---------- Anmeldung ---------- */
-  function showWho() {
-    const s = $("whoSel"); s.replaceChildren(...PLAYERS.map((n) => h("option", { value: n, text: n })));
-    if (me) s.value = me;
-    $("whoOv").classList.add("show");
+  // Wer sich einmal gemeldet hat, bleibt es: kein Wechsel. Schon vergebene Funktionen sind gesperrt;
+  // nur der Spielleiter kann eine Funktion wieder freigeben.
+  function fillWho() {
+    const s = $("whoSel"), on = game.state.online, keep = s.value;
+    s.replaceChildren(h("option", { value: "", text: "– bitte wählen –" }),
+      ...PLAYERS.map((n) => h("option", { value: n, text: n + (on[n] ? "  (schon gemeldet)" : ""), disabled: on[n] ? "" : null })));
+    s.value = keep && !on[keep] ? keep : "";
   }
+  function showWho() { fillWho(); $("whoOv").classList.add("show"); }
   $("whoBtn").onclick = () => {
-    me = $("whoSel").value;
+    const pick = $("whoSel").value;
+    if (!pick) return toast("Bitte zuerst deine Funktion wählen.");
+    if (game.state.online[pick]) return toast(pick + " hat sich schon gemeldet.");
+    if (!confirm("Du bist " + pick + "?\n\nDas gilt für das ganze Spiel und kann nicht mehr geändert werden.")) return;
+    me = pick;
     if (!qs.get("ich")) localStorage.setItem(ME_KEY, me);
     $("whoOv").classList.remove("show");
     send({ t: "join", by: me });
     render();
   };
-  $("changeMe").onclick = showWho;
-  if (me) send({ t: "join", by: me }); else showWho();
+
+  // Startbildschirm: nur beim ersten Öffnen, danach direkt ins Spiel
+  $("splashKicker").textContent = C.titel;
+  $("splashSub").textContent = C.verband || "";
+  if (me) { $("splash").remove(); send({ t: "join", by: me }); }
+  else $("splashBtn").onclick = () => { $("splash").classList.add("gone"); setTimeout(() => $("splash").remove(), 700); showWho(); };
 
   /* ---------- Rendern ---------- */
   let pending = false, lastStep = -1;
@@ -157,10 +183,12 @@
       const cls = "box" + (st === "open" ? " open" : st === "done" ? " done" : "") + (clickable ? " clickable" : "") +
         (isFin && st === "free" ? " finale" + (finLocked ? " locked" : "") : "") +
         (last && NBOX % 3 === 1 ? " wide" : last && NBOX % 3 === 2 ? " span2" : "");
-      grid.append(h("button", { class: cls,
+      grid.append(h("button", { class: cls, style: "--px:" + ((i * 37) % 100) + "%",
         onclick: clickable ? () => { if (confirm("Kästchen " + (i + 1) + " öffnen?")) send({ t: "open", box: i, by: me }); } : null },
+        h("span", { class: "pic" }), h("span", { class: "flakes" }), h("span", { class: "ribbon" }), h("span", { class: "snowcap" }),
+        st === "free" ? h("span", { class: "bow", text: "🎀" }) : null,
         h("span", { class: "n", text: st === "done" ? "✓" : isFin ? "⭐" : String(i + 1) }),
-        h("span", { class: "l", text: st === "open" ? "wird geraten" : isFin ? "Finale" : st === "done" ? "Kästchen " + (i + 1) : "Kästchen" })));
+        h("span", { class: "l", text: st === "open" ? "wird geraten" : isFin ? "Finale" : st === "done" ? "Kästchen " + (i + 1) : "" })));
     }
     kids.push(grid);
 
