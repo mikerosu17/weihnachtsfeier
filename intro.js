@@ -42,7 +42,7 @@
     <g id="tracks" opacity="0"><rect x="0" y="${GROUND - 1}" width="${EVO_X + 40}" height="3" fill="#9fb0cc"/></g>`;
 
   // Fahrzeug, Blickrichtung rechts (Bug rechts, Heckrampe links). Ursprung = linke obere Ecke.
-  const WHEEL = (cx) => `<g class="wheel" style="transform-origin:${cx}px 100px">
+  const WHEEL = (cx) => `<g class="wheel" data-cx="${cx}">
       <circle cx="${cx}" cy="100" r="22" fill="#1d1f1c"/><circle cx="${cx}" cy="100" r="22" fill="none" stroke="#2c2f2a" stroke-width="5" stroke-dasharray="4 4"/>
       <circle cx="${cx}" cy="100" r="11" fill="#3d4436"/><circle cx="${cx}" cy="100" r="3" fill="#7d8572"/>
       <rect x="${cx - 1.5}" y="89" width="3" height="7" fill="#7d8572"/></g>`;
@@ -74,7 +74,7 @@
         <circle cx="-6" cy="-6" r="1.6" fill="#c0313e"/><circle cx="6" cy="-5" r="1.6" fill="#c0313e"/><circle cx="7" cy="5" r="1.6" fill="#c0313e"/></g>
       <g class="lights">${Array.from({ length: 13 }, (_, i) => `<circle cx="${20 + i * 18}" cy="${48 + (i % 2) * 2}" r="2.6" fill="${["#ff4d5e", "#ffd34d", "#4dff88", "#4dc3ff"][i % 4]}" style="animation-delay:${(i % 4) * .3}s"/>`).join("")}</g>
       ${WHEEL(70)}${WHEEL(140)}${WHEEL(210)}
-      <g id="ramp" style="transform-origin:10px 100px">
+      <g id="ramp">
         <rect x="4" y="44" width="12" height="58" rx="1.5" fill="#55663f"/><rect x="6" y="50" width="8" height="46" fill="#4a5a36"/>
         <g stroke="#3a4630" stroke-width="1.2">${[56, 64, 72, 80, 88].map((y) => `<line x1="6" y1="${y}" x2="14" y2="${y}"/>`).join("")}</g></g>
     </g>`;
@@ -82,6 +82,7 @@
   // ---------- Soldat (Füße bei 0,0; ~58 hoch) ----------
   function soldier(i) {
     const g = el("g", { class: "soldier" });
+    el("ellipse", { class: "halo", cx: 0, cy: -30, rx: 17, ry: 36, fill: "#f4c95d", opacity: 0 }, g);
     const body = el("g", { class: "body" }, g);
     body.innerHTML = `
       <ellipse cx="0" cy="0" rx="11" ry="3" fill="#000" opacity=".18"/>
@@ -102,11 +103,12 @@
     el("rect", { class: "hit", x: -27, y: -70, width: 54, height: 98, fill: "transparent" }, g);
     const t = el("text", { x: 0, y: 17, "text-anchor": "middle", class: "name" }, label);
     const t2 = el("text", { x: 0, y: 27, "text-anchor": "middle", class: "sub" }, label);
-    return { g, body, t, t2 };
+    const q = (c) => body.querySelector("." + c);
+    return { g, body, t, t2, legL: q("legL"), legR: q("legR"), armL: q("armL"), armR: q("armR"), halo: g.querySelector(".halo") };
   }
 
   // ---------- Aufbau ----------
-  let root, svg, evo, ramp, troops = [], timers = [], opts = null, picked = null, ended = false;
+  let root, svg, evo, ramp, wheels, beam, hatch, title, tracks, troops = [], opts = null, picked = null, ended = false;
 
   function targets(n) {          // 13 → 5 / 4 / 4, mittig, auf Lücke versetzt
     const per = Math.ceil(n / ROWS.length), gap = W / (per + .25), out = [];
@@ -130,6 +132,8 @@
     svg.innerHTML = BACKDROP + `<g id="title" opacity="0"><text x="${W / 2}" y="${104}" text-anchor="middle" class="s-kicker"></text></g>` + EVO;
     root.prepend(svg);
     evo = svg.querySelector("#evo"); ramp = svg.querySelector("#ramp");
+    wheels = [...svg.querySelectorAll(".wheel")]; beam = svg.querySelector("#beamPoly"); hatch = svg.querySelector("#hatchLight");
+    title = svg.querySelector("#title"); tracks = svg.querySelector("#tracks");
     svg.querySelector(".s-kicker").textContent = opts.title || "";
     const troopLayer = el("g", { id: "troops" }, svg);
     const tg = targets(opts.players.length);
@@ -146,62 +150,66 @@
     document.body.appendChild(root);
   }
 
-  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
-  const pos = (x, y) => `translate(${x}px,${y}px)`;
+  /* Ablauf: Jedes Bild wird aus der verstrichenen Zeit berechnet und direkt als SVG-Attribut gesetzt.
+     (Keine CSS-Transformationen auf SVG: Die verhält sich in Safari/iPhone anders.) */
+  const START_X = -330, DRIVE = 2800, RAMP_AT = 2900, RAMP_DUR = 850, MARCH_AT = 3700, STAGGER = 210, WALK = 2000, WHEEL_R = 22;
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+  const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+  const easeInOut = (x) => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const setT = (node, v) => node.setAttribute("transform", v);
+  let raf = 0, t0 = 0;
+
+  function endTime() { return MARCH_AT + (troops.length - 1) * STAGGER + WALK; }
+
+  function scene(t) {             // t = Millisekunden seit Start; Infinity = Endzustand
+    // Fahrzeug fährt ein und bremst weich ab; die Räder rollen passend zur gefahrenen Strecke
+    const x = START_X + (EVO_X - START_X) * easeOut(clamp(t / DRIVE));
+    const dip = t > DRIVE - 300 && t < DRIVE + 200 ? Math.sin((t - DRIVE + 300) / 500 * Math.PI) * 1.5 : 0;   // leichtes Nicken beim Bremsen
+    setT(evo, `translate(${x.toFixed(2)},${(EVO_Y + dip).toFixed(2)})`);
+    const roll = (x - START_X) / WHEEL_R * 180 / Math.PI;
+    wheels.forEach((w) => setT(w, `rotate(${roll.toFixed(1)} ${w.dataset.cx} 100)`));
+    beam.setAttribute("opacity", clamp(t / 600).toFixed(2));
+    title.setAttribute("opacity", clamp((t - 200) / 900).toFixed(2));
+    // Heckrampe klappt auf, Licht im Innenraum
+    const r = clamp((t - RAMP_AT) / RAMP_DUR);
+    const swing = r < .8 ? easeInOut(r / .8) * 1.06 : 1.06 - .06 * Math.sin((r - .8) / .2 * Math.PI / 2);   // kleiner Nachfederer
+    setT(ramp, `rotate(${(-112 * Math.min(swing, 1.06)).toFixed(1)} 10 100)`);
+    hatch.setAttribute("opacity", clamp((t - RAMP_AT) / 500).toFixed(2));
+    tracks.setAttribute("opacity", (clamp((t - 600) / DRIVE) * .8).toFixed(2));
+    // Soldaten steigen aus und marschieren auf ihren Platz
+    const x0 = EVO_X + 12, y0 = EVO_Y + 98, xr = EVO_X - 46, yr = GROUND;
+    troops.forEach((s, i) => {
+      const p = clamp((t - MARCH_AT - i * STAGGER) / WALK), e = easeInOut(p);
+      let px, py;
+      if (e < .08) { const k = e / .08; px = x0 - 6 * k; py = y0; }
+      else if (e < .32) { const k = (e - .08) / .24; px = x0 - 6 + (xr - x0 + 6) * k; py = y0 + (yr - y0) * k; }
+      else { const k = (e - .32) / .68; px = xr + (s.target.x - xr) * k; py = yr + (s.target.y - yr) * k; }
+      setT(s.g, `translate(${px.toFixed(2)},${py.toFixed(2)})`);
+      s.g.setAttribute("opacity", p <= 0 ? 0 : Math.min(1, e / .08).toFixed(2));
+      const walking = p > 0 && p < 1, sw = walking ? Math.sin(t / 360 * Math.PI) * 22 : 0;
+      setT(s.legL, `rotate(${sw.toFixed(1)} -3.5 -20)`); setT(s.legR, `rotate(${(-sw).toFixed(1)} 3.5 -20)`);
+      setT(s.armL, `rotate(${(-sw).toFixed(1)} -10.5 -38)`);
+      if (picked !== s) setT(s.armR, `rotate(${sw.toFixed(1)} 10.5 -38)`);
+      setT(s.body, walking ? `translate(0,${(-Math.abs(Math.sin(t / 360 * Math.PI)) * 2).toFixed(2)})` : "");
+    });
+  }
 
   function play() {
-    const startX = -330;
-    evo.style.transform = pos(startX, EVO_Y);
-    troops.forEach((s) => { s.g.style.opacity = 0; s.g.style.transform = pos(EVO_X + 12, EVO_Y + 98); });
-    svg.querySelector("#title").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay: 200, fill: "forwards" });
-    svg.classList.add("driving");
-    evo.animate([{ transform: pos(startX, EVO_Y) }, { transform: pos(EVO_X + 6, EVO_Y) }, { transform: pos(EVO_X, EVO_Y + 1) }, { transform: pos(EVO_X, EVO_Y) }],
-      { duration: 2800, easing: "cubic-bezier(.25,.75,.35,1)", fill: "forwards" });
-    svg.querySelector("#beamPoly").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "forwards" });
-    at(2500, () => svg.classList.remove("driving"));
-    at(2900, openRamp);
-    const n = troops.length, stagger = 210;
-    troops.forEach((s, i) => at(3700 + i * stagger, () => march(s)));
-    at(3700 + (n - 1) * stagger + 2100, finish);
-  }
-
-  function openRamp() {
-    svg.querySelector("#hatchLight").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "forwards" });
-    ramp.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-112deg)" }], { duration: 850, easing: "cubic-bezier(.5,0,.6,1.25)", fill: "forwards" });
-  }
-
-  function march(s) {
-    const x0 = EVO_X + 12, y0 = EVO_Y + 98, xr = EVO_X - 46, yr = GROUND;
-    s.g.classList.add("walk");
-    const a = s.g.animate([
-      { transform: pos(x0, y0), opacity: 0 },
-      { transform: pos(x0 - 6, y0), opacity: 1, offset: .08 },
-      { transform: pos(xr, yr), opacity: 1, offset: .32 },
-      { transform: pos(s.target.x, s.target.y), opacity: 1 }], { duration: 2000, easing: "ease-in-out", fill: "forwards" });
-    a.onfinish = () => land(s);
-  }
-
-  function land(s) {
-    s.g.classList.remove("walk");
-    s.g.style.opacity = 1; s.g.style.transform = pos(s.target.x, s.target.y);
-    s.g.getAnimations().forEach((x) => x.cancel());
-    s.g.classList.add("arrived");
+    t0 = performance.now();
+    const tick = (now) => {
+      if (ended) return;
+      const t = now - t0;
+      scene(t);
+      if (t >= endTime()) finish(); else raf = requestAnimationFrame(tick);
+    };
+    scene(0);
+    raf = requestAnimationFrame(tick);
   }
 
   function finish() {
     if (ended) return; ended = true;
-    timers.forEach(clearTimeout); timers = [];
-    svg.classList.remove("driving");
-    evo.getAnimations().forEach((a) => a.finish());
-    evo.style.transform = pos(EVO_X, EVO_Y);
-    ramp.getAnimations().forEach((a) => a.cancel());
-    ramp.style.transform = "rotate(-112deg)";
-    svg.querySelector("#hatchLight").style.opacity = 1;
-    svg.querySelector("#beamPoly").style.opacity = 1;
-    svg.querySelector("#title").style.opacity = 1;
-    svg.querySelector("#title").getAnimations().forEach((a) => a.finish());
-    troops.forEach(land);
-    svg.querySelector("#tracks").style.opacity = .8;
+    cancelAnimationFrame(raf);
+    scene(Infinity);
     root.classList.add("ready");
     root.querySelector(".skip").hidden = true;
     refresh(opts.taken);
@@ -210,7 +218,11 @@
   function choose(s) {
     if (!root.classList.contains("ready") || opts.taken[s.name]) return;
     picked = s;
-    troops.forEach((x) => x.g.classList.toggle("sel", x === s));
+    troops.forEach((x) => {
+      x.g.classList.toggle("sel", x === s);
+      x.halo.setAttribute("opacity", x === s ? .45 : 0);
+      setT(x.armR, x === s ? "rotate(-150 10.5 -38)" : "");   // Salutieren
+    });
     root.querySelector(".scene-hint").hidden = true;
     const p = root.querySelector(".scene-pick"); p.hidden = false;
     p.querySelector(".who").textContent = s.name;
@@ -225,7 +237,7 @@
       s.g.classList.toggle("taken", t);
       s.t2.textContent = t ? "gemeldet" : "";
       if (t && picked === s) {
-        picked = null; s.g.classList.remove("sel");
+        picked = null; s.g.classList.remove("sel"); s.halo.setAttribute("opacity", 0); setT(s.armR, "");
         root.querySelector(".scene-pick").hidden = true; root.querySelector(".scene-hint").hidden = false;
       }
     });
@@ -241,7 +253,7 @@
   }
 
   function hide() {
-    timers.forEach(clearTimeout); timers = [];
+    cancelAnimationFrame(raf); ended = true;
     if (root) { const r = root; r.classList.add("gone"); setTimeout(() => r.remove(), 600); root = null; }
   }
 

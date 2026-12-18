@@ -194,18 +194,6 @@ body:has(.splash) .snow{z-index:61}
 .s-kicker{fill:#f4c95d;font-size:12px;font-weight:800;letter-spacing:.18em}
 .scene svg .lights circle{animation:twinkle 1.2s infinite alternate}
 @keyframes twinkle{from{opacity:1}to{opacity:.25}}
-.scene svg .wheel{transform-box:fill-box;transform-origin:center}
-.scene svg.driving .wheel{animation:spin .45s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-.scene svg.driving #evo > path:first-of-type{animation:none}
-.soldier .legL,.soldier .legR,.soldier .armL,.soldier .armR{transform-box:fill-box;transform-origin:50% 0}
-.soldier.walk .legL{animation:stepA .36s ease-in-out infinite alternate}
-.soldier.walk .legR{animation:stepA .36s ease-in-out infinite alternate-reverse}
-.soldier.walk .armL{animation:stepA .36s ease-in-out infinite alternate-reverse}
-.soldier.walk .armR{animation:stepA .36s ease-in-out infinite alternate}
-.soldier.walk .body{animation:bob .18s ease-in-out infinite alternate}
-@keyframes stepA{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
-@keyframes bob{to{transform:translateY(-2px)}}
 .soldier .label{opacity:0;transition:opacity .5s}
 .scene.ready .soldier .label{opacity:1}
 .soldier .name{font-size:12px;font-weight:800;fill:#10162b;paint-order:stroke;stroke:#f3f7ff;stroke-width:3px}
@@ -213,7 +201,5 @@ body:has(.splash) .snow{z-index:61}
 .scene.ready .soldier{cursor:pointer}
 .soldier.taken{opacity:.38}
 .soldier.taken .name{fill:#5b6684}
-.soldier.sel .body{filter:drop-shadow(0 0 5px #f4c95d) drop-shadow(0 0 2px #f4c95d)}
-.soldier.sel .armR{transform:rotate(-150deg)}
 .soldier.sel .name{fill:#8a5a00}
 body:has(.scene) .snow{z-index:61}
