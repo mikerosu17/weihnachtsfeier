@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wer ist es? · Offiziers-Weihnachtsfeier 2026</title>
+<meta name="theme-color" content="#0b1020">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="checker"></div>
+  <header>
+    <div class="kicker" id="kicker"></div>
+    <h1>🎁 Wer ist es? 🎄</h1>
+    <p class="small">Weihnachtliche Lagebesprechung · Gut zuhören, schnell tippen!</p>
+  </header>
+
+  <div class="bar">
+    <span class="dot" id="conn" title="Live-Verbindung"></span>
+    <div class="grow">Du bist: <b id="meName">–</b></div>
+    <button id="changeMe">ändern</button>
+  </div>
+
+  <main id="main"></main>
+
+  <footer id="footer"></footer>
+  <div class="checker" style="margin-top:18px"></div>
+</div>
+
+<div class="overlay" id="whoOv">
+  <div class="dialog">
+    <span class="tag">MELDUNG</span>
+    <h2>Wer meldet sich?</h2>
+    <p class="small">Wähle deine Funktion. Deine Tipps werden darunter gezählt.</p>
+    <label for="whoSel">Ich bin …</label>
+    <select id="whoSel"></select>
+    <button class="btn" id="whoBtn">Zur Stelle! 🎅</button>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+(function(){
+  "use strict";
+  const { C, ROOM, PLAYERS, NAMES, NBOX, FINALE, h, connect, doneCount, revealView, confetti, snow, toast, qs } = WIE;
+  const $ = (id) => document.getElementById(id);
+  const ME_KEY = "wie-me-" + ROOM;
+
+  let me = qs.get("ich") || localStorage.getItem(ME_KEY);
+  if (!PLAYERS.includes(me)) me = null;
+
+  $("kicker").textContent = C.titel;
+  C.infos.forEach((t) => $("footer").append(h("div", { text: t })));
+  snow();
+
+  // Reaktionszeit: gemessen auf diesem Handy, ab dem Moment, in dem das Öffnen hier ankam.
+  const openLocal = {};
+  function onChange(S, e, ts) {
+    if (e && e.t === "open" && Number.isInteger(e.box) && S.current === e.box && openLocal[e.box] == null) {
+      const now = Date.now(), live = Math.abs(now - ts) < 5000;
+      openLocal[e.box] = live ? now : ts;   // live → jetzt, aus der Historie → Serverzeit
+      if (live && e.by !== me) navigator.vibrate && navigator.vibrate(120);
+    }
+    if (e && (e.t === "reset" || e.t === "cancel")) for (const k in openLocal) if (!S.boxes[k]) delete openLocal[k];
+    scheduleRender();
+  }
+  const game = connect(onChange, (ok) => $("conn").classList.toggle("on", ok), toast);
+  const send = (e) => game.send(e).catch(() => {});
+
+  /* ---------- Anmeldung ---------- */
+  function showWho() {
+    const s = $("whoSel"); s.replaceChildren(...PLAYERS.map((n) => h("option", { value: n, text: n })));
+    if (me) s.value = me;
+    $("whoOv").classList.add("show");
+  }
+  $("whoBtn").onclick = () => {
+    me = $("whoSel").value;
+    if (!qs.get("ich")) localStorage.setItem(ME_KEY, me);
+    $("whoOv").classList.remove("show");
+    send({ t: "join", by: me });
+    render();
+  };
+  $("changeMe").onclick = showWho;
+  if (me) send({ t: "join", by: me }); else showWho();
+
+  /* ---------- Rendern ---------- */
+  let pending = false, lastStep = -1;
+  function scheduleRender() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
+
+  function render() {
+    const S = game.state;
+    $("meName").textContent = me || "–";
+    const main = $("main");
+
+    if (S.results) {
+      main.replaceChildren(revealView(S, me));
+      const P = S.results.ranking.length;
+      if (S.step !== lastStep) {
+        if (S.step === P && lastStep !== -1) confetti(true);
+        else if (S.step > 0 && S.step <= P && lastStep !== -1) navigator.vibrate && navigator.vibrate(60);
+        lastStep = S.step;
+      }
+      return;
+    }
+    lastStep = -1;
+
+    const done = doneCount(S);
+    const kids = [];
+    kids.push(h("div", { class: "small", text: done + " / " + NBOX + " Kästchen geraten" }));
+    kids.push(h("div", { class: "progress" }, h("i", { style: "width:" + (done / NBOX * 100) + "%" })));
+
+    const cur = S.current;
+    const myTurn = me && S.turn === me && cur == null;
+
+    // Statuszeile
+    if (cur != null) {
+      const by = S.boxes[cur].by;
+      kids.push(h("div", { class: "banner" }, "🎤 ", h("b", { text: cur === FINALE ? "Das Finale-Kästchen" : "Kästchen " + (cur + 1) }),
+        cur === FINALE ? " ist offen. " : (by === me ? ", von dir gewählt. " : ", gewählt von " + by + ". "), "Der Spielleiter liest den Reim vor: gut zuhören!"));
+    } else if (done === NBOX) {
+      kids.push(h("div", { class: "banner" }, "🎄 ", h("b", { text: "Alle Kästchen sind geraten!" }), " Gleich startet die große Auflösung."));
+    } else if (myTurn) {
+      kids.push(h("div", { class: "banner go" }, "👉 ", h("b", { text: "Du bist dran!" }), " Tippe auf ein rotes Kästchen deiner Wahl."));
+    } else if (S.turn) {
+      kids.push(h("div", { class: "banner" }, "⏳ ", h("b", { text: S.turn }), " ist am Zug und wählt ein Kästchen."));
+    } else {
+      kids.push(h("div", { class: "banner" }, "🎅 Warten auf den Spielleiter …"));
+    }
+
+    // Tippen
+    if (cur != null && me) {
+      const votes = S.votes[cur] || {}, mine = votes[me] && votes[me].pick;
+      kids.push(h("section", { class: "card" },
+        h("h2", { text: "Welcher Offizier ist gemeint?" }),
+        h("p", { class: "small", text: mine ? "Dein Tipp: " + mine + ". Ändern geht noch, kostet aber Zeit." : "⚡ Die Uhr läuft! Die schnellsten Richtigen bekommen Bonuspunkte." }),
+        h("div", { class: "picks" }, NAMES.map((n) => h("button", {
+          class: "pick" + (n === mine ? " sel" : ""), text: n,
+          onclick: () => {
+            if (n === mine) return;
+            const t0 = openLocal[cur];
+            send({ t: "vote", box: cur, by: me, pick: n, rt: t0 ? Math.max(0, Date.now() - t0) : null });
+          } }))),
+        h("div", { class: "voters" }, PLAYERS.map((p) => h("span", { class: "voter" + (votes[p] ? " ok" : ""), text: (votes[p] ? "✓ " : "") + p }))),
+        h("p", { class: "small", style: "margin-top:8px", text: Object.keys(votes).length + " / " + PLAYERS.length + " haben getippt" })));
+    }
+
+    // Kästchen
+    const grid = h("div", { class: "grid" });
+    for (let i = 0; i < NBOX; i++) {
+      const b = S.boxes[i];
+      const st = b ? b.status : "free";
+      const isFin = i === FINALE, finLocked = isFin && done < NBOX - 1;
+      const clickable = myTurn && st === "free" && !finLocked;
+      const last = i === NBOX - 1;
+      const cls = "box" + (st === "open" ? " open" : st === "done" ? " done" : "") + (clickable ? " clickable" : "") +
+        (isFin && st === "free" ? " finale" + (finLocked ? " locked" : "") : "") +
+        (last && NBOX % 3 === 1 ? " wide" : last && NBOX % 3 === 2 ? " span2" : "");
+      grid.append(h("button", { class: cls,
+        onclick: clickable ? () => { if (confirm("Kästchen " + (i + 1) + " öffnen?")) send({ t: "open", box: i, by: me }); } : null },
+        h("span", { class: "n", text: st === "done" ? "✓" : isFin ? "⭐" : String(i + 1) }),
+        h("span", { class: "l", text: st === "open" ? "wird geraten" : isFin ? "Finale" : st === "done" ? "Kästchen " + (i + 1) : "Kästchen" })));
+    }
+    kids.push(grid);
+
+    // Meine Tipps
+    if (me) {
+      const mine = [];
+      for (let i = 0; i < NBOX; i++) if (S.boxes[i] && S.boxes[i].status === "done") {
+        const v = S.votes[i] && S.votes[i][me];
+        mine.push(h("li", {}, h("span", { text: i === FINALE ? "Finale" : "Kästchen " + (i + 1) }), h("span", { text: v ? v.pick : "kein Tipp" })));
+      }
+      if (mine.length) kids.push(h("section", { class: "card" }, h("h2", { text: "📝 Meine Tipps" }),
+        h("p", { class: "small", style: "margin-bottom:6px", text: "Aufgelöst wird erst ganz am Schluss." }), h("ul", { class: "mytips" }, mine)));
+    }
+
+    main.replaceChildren(...kids);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
