@@ -37,19 +37,9 @@
   </div>
 </div>
 
-<div class="overlay" id="whoOv">
-  <div class="dialog">
-    <span class="tag">MELDUNG</span>
-    <h2>Wer meldet sich?</h2>
-    <p class="small">Wähle deine Funktion. <b>Achtung:</b> Die Wahl gilt für das ganze Spiel und kann danach nicht mehr geändert werden.</p>
-    <label for="whoSel">Ich bin …</label>
-    <select id="whoSel"></select>
-    <button class="btn" id="whoBtn">Zur Stelle! 🎅</button>
-  </div>
-</div>
-
 <script src="config.js"></script>
 <script src="core.js"></script>
+<script src="intro.js"></script>
 <script>
 (function(){
   "use strict";
@@ -77,7 +67,7 @@
     if (e && e.t === "leave" && me && e.who === me && Math.abs(Date.now() - ts) < 5000) {
       me = null; localStorage.removeItem(ME_KEY); toast("Der Spielleiter hat deine Funktion freigegeben."); showWho();
     }
-    if (e && (e.t === "join" || e.t === "leave" || e.t === "reset") && !me && $("whoOv").classList.contains("show")) fillWho();
+    if (e && (e.t === "join" || e.t === "leave" || e.t === "reset") && !me && Antreten.isOpen()) fillWho();
     scheduleRender();
   }
   const game = connect(onChange, (ok) => $("conn").classList.toggle("on", ok), toast);
@@ -86,30 +76,25 @@
   /* ---------- Anmeldung ---------- */
   // Wer sich einmal gemeldet hat, bleibt es: kein Wechsel. Schon vergebene Funktionen sind gesperrt;
   // nur der Spielleiter kann eine Funktion wieder freigeben.
-  function fillWho() {
-    const s = $("whoSel"), on = game.state.online, keep = s.value;
-    s.replaceChildren(h("option", { value: "", text: "– bitte wählen –" }),
-      ...PLAYERS.map((n) => h("option", { value: n, text: n + (on[n] ? "  (schon gemeldet)" : ""), disabled: on[n] ? "" : null })));
-    s.value = keep && !on[keep] ? keep : "";
+  // Meldung über die Antreten-Szene: Evo fährt ein, die Offiziere treten an, man tippt auf sich selbst.
+  function fillWho() { Antreten.refresh(game.state.online); }
+  function showWho(animate) {
+    Antreten.show({ players: PLAYERS, taken: game.state.online, title: C.titel.toUpperCase(), animate: !!animate, onPick: (pick) => {
+      if (game.state.online[pick]) return toast(pick + " hat sich schon gemeldet.");
+      me = pick;
+      if (!qs.get("ich")) localStorage.setItem(ME_KEY, me);
+      Antreten.hide();
+      send({ t: "join", by: me });
+      toast("Willkommen, " + me + "! 🎄");
+      render();
+    } });
   }
-  function showWho() { fillWho(); $("whoOv").classList.add("show"); }
-  $("whoBtn").onclick = () => {
-    const pick = $("whoSel").value;
-    if (!pick) return toast("Bitte zuerst deine Funktion wählen.");
-    if (game.state.online[pick]) return toast(pick + " hat sich schon gemeldet.");
-    if (!confirm("Du bist " + pick + "?\n\nDas gilt für das ganze Spiel und kann nicht mehr geändert werden.")) return;
-    me = pick;
-    if (!qs.get("ich")) localStorage.setItem(ME_KEY, me);
-    $("whoOv").classList.remove("show");
-    send({ t: "join", by: me });
-    render();
-  };
 
   // Startbildschirm: nur beim ersten Öffnen, danach direkt ins Spiel
   $("splashKicker").textContent = C.titel;
   $("splashSub").textContent = C.verband || "";
   if (me) { $("splash").remove(); send({ t: "join", by: me }); }
-  else $("splashBtn").onclick = () => { $("splash").classList.add("gone"); setTimeout(() => $("splash").remove(), 700); showWho(); };
+  else $("splashBtn").onclick = () => { $("splash").classList.add("gone"); setTimeout(() => $("splash").remove(), 700); showWho(true); };
 
   /* ---------- Rendern ---------- */
   let pending = false, lastStep = -1;
