@@ -27,59 +27,55 @@ header h1{font-size:28px;line-height:1.1;margin:8px 0 6px;font-weight:800}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(42,157,111,.25)}}
 
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
-/* Kästchen: verschneiter MTPz Evolution, als Geschenk verschnürt */
-.box{position:relative;overflow:hidden;aspect-ratio:1/1;border-radius:14px;border:3px solid #a8232f;background:#24324a;color:#fff;font-weight:800;
-  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding-bottom:8px;
-  box-shadow:0 6px 0 #4b0f16,0 0 0 1px rgba(0,0,0,.3);transition:transform .12s}
+/* Kästchen: Geschenk mit Sichtfenster, darin dreht sich der Pandur Evolution 6x6 (evo3d.js) */
+.box{position:relative;overflow:hidden;aspect-ratio:1/1;border-radius:12px;border:0;color:#fff;font-weight:800;padding:0;
+  background:#b3283a;box-shadow:0 6px 0 #5e121c,0 8px 14px rgba(0,0,0,.35);transition:transform .12s}
 .box > span{pointer-events:none}
-.box .pic{position:absolute;inset:0;background:url(img/evo-box.jpg) var(--px,50%) 40%/cover no-repeat;
-  filter:saturate(.75) brightness(1.08) contrast(1.05)}
-.box .pic::after{content:"";position:absolute;inset:0;   /* Winterlicht + Raureif */
-  background:linear-gradient(180deg,rgba(200,222,255,.22),transparent 40%,rgba(10,15,35,.35)),
-             radial-gradient(130% 45% at 50% 108%,rgba(255,255,255,.9),rgba(255,255,255,.35) 55%,transparent 72%)}
-.box .flakes{position:absolute;inset:0;opacity:.85;
-  background:radial-gradient(1.6px 1.6px at 12% 22%,#fff 99%,transparent),radial-gradient(1.2px 1.2px at 34% 64%,#fff 99%,transparent),
-    radial-gradient(1.8px 1.8px at 72% 18%,#fff 99%,transparent),radial-gradient(1.3px 1.3px at 86% 52%,#fff 99%,transparent),
-    radial-gradient(1.5px 1.5px at 56% 38%,#fff 99%,transparent),radial-gradient(1.1px 1.1px at 22% 84%,#fff 99%,transparent),
-    radial-gradient(1.4px 1.4px at 64% 78%,#fff 99%,transparent),radial-gradient(1.2px 1.2px at 92% 86%,#fff 99%,transparent);
-  animation:flakes 6s linear infinite}
-@keyframes flakes{from{background-position:0 -30px}to{background-position:0 30px}}
+.box .paper{position:absolute;inset:0;
+  background:radial-gradient(circle at 25% 30%,rgba(255,255,255,.18) 0 1.5px,transparent 2px) 0 0/16px 16px,
+             radial-gradient(circle at 75% 75%,rgba(244,201,93,.28) 0 1.5px,transparent 2px) 0 0/16px 16px,
+             linear-gradient(160deg,#d23a4b,#9c1f30)}
 .box .ribbon{position:absolute;inset:0;
-  background:linear-gradient(90deg,transparent 46.5%,#c0313e 46.5% 53.5%,transparent 53.5%),
-             linear-gradient(180deg,transparent 27%,#c0313e 27% 34%,transparent 34%);
-  box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+  background:linear-gradient(90deg,transparent 44%,#f4c95d 44% 56%,transparent 56%),
+             linear-gradient(180deg,transparent 46%,#f4c95d 46% 56%,transparent 56%)}
 .box .ribbon::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(90deg,transparent 48%,rgba(244,201,93,.85) 48% 49%,transparent 49% 51%,rgba(244,201,93,.85) 51% 52%,transparent 52%)}
-.box .snowcap{position:absolute;left:-4px;right:-4px;top:-3px;height:20px;
-  background:radial-gradient(14px 10px at 8% 55%,#fff 98%,transparent),radial-gradient(18px 12px at 30% 50%,#fff 98%,transparent),
-    radial-gradient(12px 9px at 50% 60%,#fff 98%,transparent),radial-gradient(20px 12px at 72% 45%,#fff 98%,transparent),
-    radial-gradient(14px 10px at 95% 55%,#fff 98%,transparent),linear-gradient(#fff,#fff) top/100% 7px no-repeat;
-  filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
-.box .bow{position:absolute;top:30.5%;left:50%;transform:translate(-50%,-55%);font-size:28px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
-.box .n{position:relative;z-index:2;font-size:20px;line-height:1;min-width:34px;padding:5px 8px;border-radius:999px;
-  background:rgba(12,18,38,.78);border:1px solid rgba(244,201,93,.8);color:#fff;text-shadow:none}
-.box .l{position:relative;z-index:2;font-size:9px;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 1px 3px #000}
+  background:linear-gradient(90deg,transparent 46%,rgba(255,255,255,.35) 46% 47%,transparent 47% 53%,rgba(0,0,0,.15) 53% 54%,transparent 54%)}
+.box .lid{position:absolute;left:0;right:0;top:0;height:17%;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.22));border-bottom:2px solid rgba(0,0,0,.18)}
+.box .lid::before{content:"";position:absolute;left:-3px;right:-3px;top:-2px;height:9px;   /* Schnee auf dem Deckel */
+  background:radial-gradient(9px 7px at 12% 60%,#fff 98%,transparent),radial-gradient(12px 8px at 36% 55%,#fff 98%,transparent),
+    radial-gradient(9px 6px at 64% 60%,#fff 98%,transparent),radial-gradient(12px 8px at 88% 55%,#fff 98%,transparent),linear-gradient(#fff,#fff) top/100% 4px no-repeat}
+.box .win{position:absolute;left:50%;top:52%;height:72%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 50% 35%,#2c4277,#101a3a 70%);
+  border:3px solid #f4c95d;box-shadow:0 0 0 2px rgba(255,255,255,.5),inset 0 0 12px rgba(0,0,0,.6),0 3px 8px rgba(0,0,0,.4)}
+.box .win::after{content:"";position:absolute;inset:0;border-radius:50%;   /* Glasglanz + Flocken */
+  background:radial-gradient(1.2px 1.2px at 20% 30%,#fff 99%,transparent),radial-gradient(1px 1px at 70% 20%,#fff 99%,transparent),
+    radial-gradient(1.4px 1.4px at 82% 48%,#fff 99%,transparent),radial-gradient(1px 1px at 35% 15%,#fff 99%,transparent),
+    linear-gradient(135deg,rgba(255,255,255,.28),transparent 38%)}
+.box .win canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.box .bow{position:absolute;top:-1px;left:50%;transform:translateX(-50%);font-size:22px;line-height:1;z-index:3;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+.box .n{position:absolute;z-index:3;right:5px;bottom:5px;font-size:13px;line-height:1;min-width:24px;padding:4px 6px;border-radius:999px;
+  background:rgba(12,18,38,.85);border:1px solid rgba(244,201,93,.9);color:#fff;text-align:center}
+.box .l{position:absolute;z-index:3;left:6px;bottom:7px;font-size:8px;letter-spacing:.1em;text-transform:uppercase;text-shadow:0 1px 3px #000}
 .box .l:empty{display:none}
 .box.clickable{cursor:pointer;animation:wiggle 2.2s infinite}
-.box.clickable:active{transform:translateY(3px);box-shadow:0 3px 0 #4b0f16}
+.box.clickable:active{transform:translateY(3px);box-shadow:0 3px 0 #5e121c}
 @keyframes wiggle{0%,90%,100%{transform:none}93%{transform:rotate(-3deg)}96%{transform:rotate(3deg)}}
-.box.open{border-color:#fff3c4;box-shadow:0 6px 0 #6b5214;animation:glow 1.4s infinite}
-.box.open .ribbon{opacity:0}
-.box.open .pic{filter:saturate(1) brightness(1.05)}
+.box.open{animation:glow 1.4s infinite}
+.box.open .win{border-color:#fff3c4;box-shadow:0 0 0 2px #f4c95d,0 0 18px rgba(244,201,93,.9),inset 0 0 12px rgba(0,0,0,.5)}
 .box.open .n{background:var(--gold);color:#241a00}
-@keyframes glow{50%{box-shadow:0 6px 0 #6b5214,0 0 22px rgba(244,201,93,.8)}}
-.box.done{border-color:var(--line);box-shadow:0 6px 0 #0a0f22;color:var(--muted)}
-.box.done .pic{filter:grayscale(1) brightness(.4)}
-.box.done .ribbon,.box.done .flakes{display:none}
-.box.done .n{background:rgba(42,157,111,.9);border-color:#bff0d6}
+@keyframes glow{50%{box-shadow:0 6px 0 #5e121c,0 0 24px rgba(244,201,93,.85)}}
+.box.done{background:#1c2546;box-shadow:0 6px 0 #0a0f22}
+.box.done .paper{filter:grayscale(1) brightness(.35)}
+.box.done .ribbon{opacity:.25}
+.box.done .win{filter:grayscale(1) brightness(.6);border-color:#4a5578;box-shadow:none}
+.box.done .n{background:rgba(42,157,111,.95);border-color:#bff0d6}
 .box.wide{grid-column:span 3;aspect-ratio:auto;min-height:110px}
 .box.span2{grid-column:span 2;aspect-ratio:auto}
-.box.wide .pic,.box.span2 .pic{background-image:url(img/evo-wide.jpg);background-position:50% 55%}
-.box.finale{border-color:var(--gold);box-shadow:0 6px 0 #0d2418,0 0 14px rgba(244,201,93,.35)}
-.box.finale .ribbon{background:linear-gradient(90deg,transparent 46%,#f4c95d 46% 54%,transparent 54%),linear-gradient(0deg,transparent 42%,#2a6b4a 42% 58%,transparent 58%)}
-.box.finale .ribbon::after{display:none}
-.box.finale.locked{opacity:.55}
-.box.finale.locked .pic{filter:grayscale(.8) brightness(.6)}
+.box.wide .ribbon,.box.span2 .ribbon{background:linear-gradient(180deg,transparent 46%,#f4c95d 46% 56%,transparent 56%)}
+.box.finale .paper{background:radial-gradient(circle at 25% 30%,rgba(255,255,255,.18) 0 1.5px,transparent 2px) 0 0/16px 16px,linear-gradient(160deg,#2f7a52,#174430)}
+.box.finale{box-shadow:0 6px 0 #0d2418,0 0 14px rgba(244,201,93,.45)}
+.box.finale.locked{opacity:.6}
+.box.finale.locked .win{filter:grayscale(.7) brightness(.7)}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
 .card h2{font-size:18px;margin-bottom:6px}
