@@ -45,7 +45,7 @@ window.CONFIG = {
   punkte: { richtig: 10, tempoBonus: [5, 4, 3, 2, 1] },
 
   // iPad-Zeichenseite (zeichnen.html): Prüfwert der PIN. Die PIN selbst steht in LIESMICH.md.
-  zeichnenPin: "e09b714966641e2a2c15fa7dda0eaf42588dd0f137c0638105763fc2feacbf0e",
+  zeichnenPin: "1685de3a1dacc926aa4bd243d08861800a3b5845528da8c3ec749a6c5c3fd69f",
 
   // Fußzeile der Spieler-Seite
   infos: [
