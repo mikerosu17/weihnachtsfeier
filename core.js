@@ -32,25 +32,45 @@
     return el;
   }
 
-  /* ---------- Spielregeln ---------- */
+  /* ---------- Spielregeln ----------
+     Spiel 1: boxes / votes / turn / current.
+     Spiel 2, 3 und Bonusrunde (g = 2, 3, 4): eine Runde nach der anderen.
+       round = { g, q, no, stage }   stage: open → closed → top → dist (Spiel 2) bzw. open → closed → solved
+       rv[g][q][name] = { pick, rt, ts }
+     view = was gerade gezeigt wird (null = Spielbrett von Spiel 1). */
   function fresh() {
-    return { turn: null, current: null, boxes: {}, votes: {}, online: {}, results: null, step: -1 };
+    return { turn: null, current: null, boxes: {}, votes: {}, online: {}, first: {},
+      view: null, viewTs: 0, round: null, rv: { 2: {}, 3: {}, 4: {} }, solved: { 2: {}, 3: {} },
+      standings: {}, overview: null, own: {}, tie: [], finals: {}, codes: {} };
   }
+  const VIEWS = ["standing", "overview", "intro", "round", "whom", "art", "artists", "final", "code", "end"];
   const isName = (n) => typeof n === "string" && NAMES.includes(n);
   const isPlayer = (n) => isName(n) && n !== C.spielleiter;
   const isBox = (b) => Number.isInteger(b) && b >= 0 && b < NBOX;
+  const isObj = (o) => !!o && typeof o === "object";
+  const cleanRt = (rt) => Number.isFinite(rt) && rt >= 0 && rt < 3600000 ? Math.round(rt) : null;
+
+  function validPick(S, g, by, pick) {
+    if (g === 2) return isName(pick);
+    if (g === 3) return pick === "wahr" || pick === "erfunden";
+    if (g === 4) return Number.isInteger(pick) && pick >= 1 && pick <= (S.round.count || 0) && S.own[by] !== pick;   // eigene Zeichnung gesperrt
+    return false;
+  }
 
   function reduce(S, e, ts) {
-    if (!e || typeof e !== "object") return S;
+    if (!isObj(e)) return S;
+    const R = S.round;
     switch (e.t) {
       case "reset":
         return fresh();
       case "join":
-        if (isName(e.by)) S.online[e.by] = ts;
+        if (isName(e.by)) { S.online[e.by] = ts; if (!S.first[e.by]) S.first[e.by] = ts; }   // first = Anmeldezeitpunkt (Stichentscheid)
         break;
       case "leave":    // Spielleiter gibt eine Funktion wieder frei (z. B. Handy gewechselt)
         if (isName(e.who)) delete S.online[e.who];
         break;
+
+      /* --- Spiel 1 --- */
       case "turn":
         if (S.current == null && (e.who == null || isName(e.who))) S.turn = e.who == null ? null : e.who;
         break;
@@ -63,10 +83,8 @@
         }
         break;
       case "vote":     // getippt werden darf sofort ab dem Öffnen
-        if (S.current != null && e.box === S.current && isPlayer(e.by) && isName(e.pick)) {
-          const rt = Number.isFinite(e.rt) && e.rt >= 0 && e.rt < 3600000 ? Math.round(e.rt) : null;
-          S.votes[e.box][e.by] = { pick: e.pick, ts, rt };
-        }
+        if (S.current != null && e.box === S.current && isPlayer(e.by) && isName(e.pick))
+          S.votes[e.box][e.by] = { pick: e.pick, ts, rt: cleanRt(e.rt) };
         break;
       case "close":
         if (S.current != null && e.box === S.current) {
@@ -82,14 +100,64 @@
           S.current = null;
         }
         break;
-      case "results":
-        if (e.r && Array.isArray(e.r.ranking) && Array.isArray(e.r.boxes)) { S.results = e.r; S.step = 0; }
+
+      /* --- Spiel 2, 3, Bonusrunde --- */
+      case "ask":
+        if ([2, 3, 4].includes(e.g) && Number.isInteger(e.q) && !(R && R.stage === "open")) {
+          S.round = { g: e.g, q: e.q, no: e.no | 0 || e.q + 1, stage: "open", openTs: ts, count: e.count | 0 };
+          S.rv[e.g][e.q] = {};
+          if (S.solved[e.g]) delete S.solved[e.g][e.q];
+          if (e.g === 4) { S.own = isObj(e.own) ? e.own : {}; S.tie = []; }
+          S.view = { v: "round" }; S.viewTs = ts;
+        }
         break;
-      case "step":
-        if (S.results && Number.isInteger(e.n)) S.step = Math.max(0, Math.min(e.n, S.results.ranking.length + 1));
+      case "pick":
+        if (R && R.stage === "open" && e.g === R.g && e.q === R.q && isPlayer(e.by) && validPick(S, R.g, e.by, e.pick))
+          S.rv[R.g][R.q][e.by] = { pick: e.pick, ts, rt: cleanRt(e.rt) };
         break;
-      case "unresults":
-        S.results = null; S.step = -1;
+      case "shut":
+        if (R && R.stage === "open" && e.g === R.g && e.q === R.q) R.stage = "closed";
+        break;
+      case "reopen":   // versehentlich geschlossen
+        if (R && R.stage === "closed") R.stage = "open";
+        break;
+      case "solve":    // pts = Punkte pro Spieler in dieser Runde
+        if (R && R.stage === "closed" && R.g !== 4 && isObj(e.pts)) {
+          S.solved[R.g][R.q] = { pts: e.pts, wahr: e.wahr === true, ts };
+          R.stage = R.g === 2 ? "top" : "solved";
+        }
+        break;
+      case "dist":
+        if (R && R.g === 2 && (R.stage === "top" || R.stage === "dist")) R.stage = e.back ? "top" : "dist";
+        break;
+      case "tie":
+        if (Array.isArray(e.order)) S.tie = e.order.filter(Number.isInteger).slice(0, 20);
+        break;
+
+      /* --- Anzeigen --- */
+      case "standing":
+        if ([1, 2, 3].includes(e.n) && Array.isArray(e.r)) {
+          S.standings[e.n] = e.r.slice(0, 20).map(safeEntry);
+          S.view = { v: "standing", n: e.n }; S.viewTs = ts;
+        }
+        break;
+      case "view":
+        if (e.v == null) S.view = null;
+        else if (VIEWS.includes(e.v)) {
+          if (e.v === "overview" && Array.isArray(e.boxes)) S.overview = e.boxes;
+          if (e.v === "final") {
+            if (!e.n) S.finals = {};
+            if (isObj(e.e) && Number.isInteger(e.place)) S.finals[e.place] = safeEntry(e.e);
+          }
+          if (e.v === "code" && !e.n) S.codes = {};
+          S.view = { v: e.v, n: e.n | 0, s: e.s | 0, g: e.g | 0 }; S.viewTs = ts;
+        }
+        break;
+      case "skip":     // Einlaufen der Rangliste überspringen
+        if (S.view && S.view.v === "standing") S.view.done = true;
+        break;
+      case "code":
+        if (isName(e.who) && typeof e.name === "string") S.codes[e.who] = e.name.slice(0, 40);
         break;
     }
     return S;
@@ -98,17 +166,28 @@
   const doneCount = (S) => Object.values(S.boxes).filter((b) => b.status === "done").length;
 
   /* ---------- Übertragung ---------- */
+  const scripts = {};   // jede Datei nur einmal laden
   function loadScript(src) {
-    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    return scripts[src] = scripts[src] || new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
 
-  function connect(onChange, onConn, onError) {
-    let S = fresh();
+  /* Firebase erlaubt in Feldnamen weder "/" noch "." (Funktionen wie „01/2.JgKp“) und verschluckt leere Listen.
+     Darum gehen verschachtelte Werte als Text über die Leitung: { pts: {…} } → { pts: "json:{…}" }. */
+  const JS = "json:";
+  function pack(e) { const o = {}; for (const k in e) if (e[k] !== undefined) o[k] = e[k] && typeof e[k] === "object" ? JS + JSON.stringify(e[k]) : e[k]; return o; }
+  function unpack(e) {
+    if (!isObj(e)) return e;
+    const o = {};
+    for (const k in e) { o[k] = e[k]; if (typeof e[k] === "string" && e[k].startsWith(JS)) { try { o[k] = JSON.parse(e[k].slice(JS.length)); } catch (_) { o[k] = null; } } }
+    return o;
+  }
+
+  // Ein Ereignis-Protokoll (Raum) öffnen: onEvent(e, ts) für jedes Ereignis, in derselben Reihenfolge auf allen Geräten.
+  function openLog(ROOM, onEvent, onConn, onError) {
     const seen = new Set();
     const handle = (e, ts, id) => {
       if (id) { if (seen.has(id)) return; seen.add(id); }
-      S = reduce(S, e, ts || Date.now());
-      onChange(S, e, ts || Date.now());
+      onEvent(unpack(e), ts || Date.now());
     };
     let pub;
 
@@ -159,83 +238,70 @@
       });
     }
 
-    const send = (e) => Promise.resolve().then(() => pub(e)).catch((err) => {
+    const send = (e) => Promise.resolve().then(() => pub(pack(e))).catch((err) => {
       onError("Senden fehlgeschlagen (" + (err && err.message || err) + "). Bitte nochmal versuchen.");
       throw err;
     });
-    return { send, get state() { return S; } };
+    return { send };
   }
 
-  /* ---------- Auflösung (wird auf allen Geräten gleich angezeigt) ---------- */
+  function connect(onChange, onConn, onError) {
+    let S = fresh();
+    const log = openLog(ROOM, (e, ts) => { S = reduce(S, e, ts); onChange(S, e, ts); }, onConn, onError);
+    return { send: log.send, get state() { return S; } };
+  }
+
+  /* Zeichnungen der Bonusrunde liegen in einem eigenen Raum. Die Handys laden ihn nie.
+     bild = { by, img }, bildweg = { by } (löschen). */
+  function connectBilder(onChange, onConn, onError) {
+    const pics = {};
+    const ok = (s) => typeof s === "string" && s.length < 400000 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s);
+    const log = openLog(ROOM.slice(0, 57) + "-bilder", (e) => {
+      if (!isObj(e)) return;
+      if (e.t === "bild" && isPlayer(e.by) && ok(e.img)) pics[e.by] = e.img;
+      else if (e.t === "bildweg" && isName(e.by)) delete pics[e.by];
+      else if (e.t === "reset") for (const k in pics) delete pics[k];
+      onChange(pics);
+    }, onConn || (() => {}), onError || (() => {}));
+    return { send: log.send, pics };
+  }
+
+  /* Spannung: Nach einem gerade eben eingetroffenen Ereignis erst nach "ms" zeigen (Trommelwirbel),
+     bei einem alten Ereignis (Seite neu geladen) sofort. Liefert die verbleibende Wartezeit. */
+  const waits = {};
+  function suspense(key, ts, ms) {
+    if (waits[key] == null) waits[key] = Math.abs(Date.now() - ts) < 5000 ? performance.now() + ms : 0;
+    return Math.max(0, waits[key] - performance.now());
+  }
+
+  /* ---------- Ranglisten ---------- */
   function fmtPts(p) { return p === 1 ? "1 Punkt" : p + " Punkte"; }
-  function fmtAvg(a) { return typeof a === "number" && isFinite(a) ? "Ø " + a.toFixed(1).replace(".", ",") + " s" : ""; }
   function safeEntry(x) {
-    return { name: isName(x && x.name) ? x.name : "?", points: Number.isFinite(x && x.points) ? x.points : 0, avg: x && typeof x.avg === "number" ? x.avg : null };
+    return { name: isName(x && x.name) ? x.name : "?", points: Number.isFinite(x && x.points) ? x.points : 0,
+      delta: x && Number.isInteger(x.delta) ? x.delta : null, tie: x && typeof x.tie === "string" ? x.tie.slice(0, 60) : null };
   }
+  // Einlaufen der Zwischenplatzierung: kurzer Trommelwirbel, dann Platz 13 … 1 (zusammen ca. 10 s)
+  const LEAD = 1600, STEP = 680;
+  const rowAt = (place, P) => LEAD + (P - place) * STEP;
 
-  function revealView(S, me) {
-    const R = S.results, ranking = R.ranking.map(safeEntry), P = ranking.length, s = S.step;
-    const wrap = h("div", { class: "reveal-view" });
-
-    if (s <= 0) {
-      wrap.append(h("div", { class: "rv-intro" },
-        h("div", { class: "kicker", text: "Die große Auflösung" }),
-        h("h2", { text: "Wer hat seine Kameraden am besten durchschaut?" }),
-        h("p", { class: "muted", text: "Wir starten beim letzten Platz …" }),
-        h("div", { class: "drum", text: "🥁" })));
-      return wrap;
-    }
-
-    if (s > P) {
-      wrap.append(h("h2", { class: "ov-title", text: "📜 Wer steckte hinter welchem Kästchen?" }));
-      const list = h("div", { class: "ov-list" });
-      (R.boxes || []).forEach((b) => {
-        const right = (Array.isArray(b.richtig) ? b.richtig : []).filter((x) => x && isName(x.name));
-        list.append(h("div", { class: "ov-item" },
-          h("div", { class: "ov-head" },
-            h("span", { class: "ov-box", text: (b.box | 0) === FINALE ? "⭐ Finale" : "Kästchen " + ((b.box | 0) + 1) }),
-            h("span", { class: "ov-sol", text: isName(b.loesung) ? b.loesung : "?" })),
-          h("p", { class: "ov-text", text: typeof b.text === "string" ? b.text : "" }),
-          h("p", { class: "ov-right" },
-            h("b", { text: right.length + " / " + PLAYERS.length + " richtig" }),
-            right.length ? ": " : ": niemand 🙈",
-            right.map((x, k) => h("span", { class: "ov-who" + (x.bonus > 0 ? " fast" : "") },
-              (k ? ", " : "") + x.name +
-              (x.bonus > 0 ? " ⚡+" + x.bonus : "") +
-              (typeof x.rt === "number" ? " (" + (x.rt / 1000).toFixed(1).replace(".", ",") + " s)" : ""))))));
-      });
-      wrap.append(list);
-      return wrap;
-    }
-
-    const shown = s;                        // so viele Plätze sind (von hinten) aufgedeckt
-    const isShown = (place) => place > P - shown;
-    const newest = P - shown + 1;
-
-    const podium = h("div", { class: "podium" });
-    [2, 1, 3].forEach((place) => {
-      const e = ranking[place - 1];
-      if (!e) return;
-      const vis = isShown(place);
-      podium.append(h("div", { class: "pod pod" + place + (vis ? " vis" : "") + (place === newest ? " fresh" : "") },
-        h("div", { class: "pod-name" + (e.name === me && vis ? " me" : ""), text: vis ? e.name : "?" }),
-        h("div", { class: "pod-pts", text: vis ? fmtPts(e.points) : "" }),
-        h("div", { class: "pod-step" }, h("span", { text: place === 1 ? "🥇" : place === 2 ? "🥈" : "🥉" }))));
+  /* Übersicht nach Spiel 1: Reim → gemeinter Offizier → wer lag richtig */
+  function overviewView(boxes) {
+    const list = h("div", { class: "ov-list" });
+    (boxes || []).forEach((b) => {
+      const right = (Array.isArray(b.richtig) ? b.richtig : []).filter((x) => x && isName(x.name));
+      list.append(h("div", { class: "ov-item" },
+        h("div", { class: "ov-head" },
+          h("span", { class: "ov-box", text: (b.box | 0) === FINALE ? "⭐ Finale" : "Kästchen " + ((b.box | 0) + 1) }),
+          h("span", { class: "ov-sol", text: isName(b.loesung) ? b.loesung : "?" })),
+        h("p", { class: "ov-text", text: typeof b.text === "string" ? b.text : "" }),
+        h("p", { class: "ov-right" },
+          h("b", { text: right.length + " / " + PLAYERS.length + " richtig" }),
+          right.length ? ": " : ": niemand 🙈",
+          right.map((x, k) => h("span", { class: "ov-who" + (x.bonus > 0 ? " fast" : "") },
+            (k ? ", " : "") + x.name + (x.bonus > 0 ? " ⚡+" + x.bonus : "") +
+            (typeof x.rt === "number" ? " (" + (x.rt / 1000).toFixed(1).replace(".", ",") + " s)" : ""))))));
     });
-    wrap.append(podium);
-
-    const rows = h("div", { class: "rank-list" });
-    for (let place = 4; place <= P; place++) {
-      if (!isShown(place)) continue;
-      const e = ranking[place - 1];
-      rows.append(h("div", { class: "rank-row" + (place === newest ? " fresh" : "") + (e.name === me ? " me" : "") },
-        h("span", { class: "rk", text: place + "." }),
-        h("span", { class: "rn", text: e.name }),
-        h("span", { class: "rp", text: fmtPts(e.points) }),
-        h("span", { class: "ra", text: fmtAvg(e.avg) })));
-    }
-    wrap.append(rows);
-    return wrap;
+    return h("div", { class: "reveal-view" }, h("h2", { class: "ov-title", text: "📜 Wer steckte hinter welchem Kästchen?" }), list);
   }
 
   /* ---------- Konfetti ---------- */
@@ -276,5 +342,5 @@
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 4000);
   }
 
-  window.WIE = { C, ROOM, MODE, NAMES, PLAYERS, NBOX, FINALE, h, connect, doneCount, revealView, confetti, snow, toast, qs };
+  window.WIE = { C, ROOM, MODE, NAMES, PLAYERS, NBOX, FINALE, h, fresh, reduce, connect, connectBilder, openLog, doneCount, suspense, fmtPts, rowAt, overviewView, confetti, snow, toast, qs };
 })();

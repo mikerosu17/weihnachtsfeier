@@ -203,3 +203,23 @@ body:has(.splash) .snow{z-index:61}
 .soldier.taken .name{fill:#5b6684}
 .soldier.sel .name{fill:#8a5a00}
 body:has(.scene) .snow{z-index:61}
+
+
+/* Spiel 2, 3, Bonusrunde am Handy */
+.look{text-align:center;padding:34px 18px}
+.look-ico{font-size:56px;line-height:1.1;margin-bottom:10px}
+.look h2{font-size:24px}
+.look-big{font-size:40px;font-weight:900;line-height:1.1;color:var(--gold);margin:4px 0 10px;overflow-wrap:anywhere}
+.look.good{border-color:#2a9d6f;background:linear-gradient(180deg,#1d3a2b,#141b33)}
+.look.good .look-big{color:#bff0d6}
+.look.code .look-big{font-size:46px}
+.look.pop{animation:pop .5s}
+.q-no{text-align:center;font-size:26px!important;color:var(--gold)}
+.two{display:grid;gap:14px;margin-top:16px}
+.pick.huge{font-size:28px;font-weight:900;padding:34px 10px;border-radius:16px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.pick.num{font-size:24px;font-weight:900;padding:18px 0}
+.pick.own{text-decoration:line-through;opacity:.3}
+.pick:disabled:not(.sel):not(.own){opacity:.45}
+.cast{text-align:center;margin-top:16px;font-weight:800;font-size:17px;color:var(--muted)}
+.cast.ok{color:#bff0d6}

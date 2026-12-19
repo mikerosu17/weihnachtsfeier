@@ -48,10 +48,10 @@
       <rect x="${cx - 1.5}" y="89" width="3" height="7" fill="#7d8572"/></g>`;
 
   const EVO = `
-    <g id="evo">
+    <g class="evo">
       <ellipse cx="140" cy="123" rx="140" ry="6" fill="#7b8aa6" opacity=".5"/>
-      <polygon id="beamPoly" points="270,70 390,52 390,108" fill="url(#beam)" opacity="0"/>
-      <rect x="4" y="44" width="12" height="56" fill="url(#glowin)" id="hatchLight" opacity="0"/>
+      <polygon class="beamPoly" points="270,70 390,52 390,108" fill="url(#beam)" opacity="0"/>
+      <rect x="4" y="44" width="12" height="56" fill="url(#glowin)" class="hatchLight" opacity="0"/>
       <path d="M8,40 L200,40 L252,54 L274,80 L264,102 L22,102 L8,92 Z" fill="#4a5a3b"/>
       <path d="M8,40 L200,40 L252,54 L274,80 L268,80 L248,58 L198,46 L12,46 Z" fill="#5c6e49"/>
       <path d="M22,102 L264,102 L268,94 L18,94 Z" fill="#3a4630"/>
@@ -61,7 +61,7 @@
         <ellipse cx="185" cy="42" rx="34" ry="8" fill="#4e5f3a"/><ellipse cx="90" cy="44" rx="26" ry="5" fill="#7d8a58"/>
         <ellipse cx="160" cy="45" rx="20" ry="4" fill="#8a9663"/></g>
       <path d="M14,36 Q40,30 66,35 T120,32 T176,36 T214,40 L214,42 Q170,40 120,38 T14,40 Z" fill="#f7faff"/>
-      <g id="rws">
+      <g class="rws">
         <rect x="140" y="12" width="40" height="22" rx="3" fill="#56683f"/><rect x="150" y="4" width="22" height="10" rx="2" fill="#4a5a36"/>
         <rect x="176" y="16" width="70" height="4" rx="2" fill="#2a2e27"/><rect x="152" y="16" width="10" height="8" fill="#2a2e27"/>
         <path d="M138,12 Q160,4 184,12 L184,14 L138,14 Z" fill="#f7faff"/>
@@ -69,22 +69,18 @@
       <line x1="40" y1="34" x2="34" y2="-8" stroke="#2a2e27" stroke-width="1.2"/>
       <rect x="226" y="62" width="14" height="8" fill="#c8102e"/><rect x="226" y="64.7" width="14" height="2.6" fill="#fff"/>
       <circle cx="264" cy="70" r="4" fill="#fff3b0"/><rect x="236" y="34" width="4" height="22" fill="#2a2e27"/><rect x="232" y="30" width="10" height="14" rx="2" fill="#2a2e27"/>
-      <g id="wreath" transform="translate(120,70)"><circle r="10" fill="none" stroke="#1f6b3a" stroke-width="5"/>
+      <g class="wreath" transform="translate(120,70)"><circle r="10" fill="none" stroke="#1f6b3a" stroke-width="5"/>
         <circle r="10" fill="none" stroke="#2f8a4d" stroke-width="2" stroke-dasharray="2 3"/><path d="M-4,8 L0,4 L4,8 L2,14 L0,10 L-2,14 Z" fill="#c0313e"/>
         <circle cx="-6" cy="-6" r="1.6" fill="#c0313e"/><circle cx="6" cy="-5" r="1.6" fill="#c0313e"/><circle cx="7" cy="5" r="1.6" fill="#c0313e"/></g>
       <g class="lights">${Array.from({ length: 13 }, (_, i) => `<circle cx="${20 + i * 18}" cy="${48 + (i % 2) * 2}" r="2.6" fill="${["#ff4d5e", "#ffd34d", "#4dff88", "#4dc3ff"][i % 4]}" style="animation-delay:${(i % 4) * .3}s"/>`).join("")}</g>
       ${WHEEL(70)}${WHEEL(140)}${WHEEL(210)}
-      <g id="ramp">
+      <g class="ramp">
         <rect x="4" y="44" width="12" height="58" rx="1.5" fill="#55663f"/><rect x="6" y="50" width="8" height="46" fill="#4a5a36"/>
         <g stroke="#3a4630" stroke-width="1.2">${[56, 64, 72, 80, 88].map((y) => `<line x1="6" y1="${y}" x2="14" y2="${y}"/>`).join("")}</g></g>
     </g>`;
 
   // ---------- Soldat (Füße bei 0,0; ~58 hoch) ----------
-  function soldier(i) {
-    const g = el("g", { class: "soldier" });
-    el("ellipse", { class: "halo", cx: 0, cy: -30, rx: 17, ry: 36, fill: "#f4c95d", opacity: 0 }, g);
-    const body = el("g", { class: "body" }, g);
-    body.innerHTML = `
+  const SOLDIER = `
       <ellipse cx="0" cy="0" rx="11" ry="3" fill="#000" opacity=".18"/>
       <g class="legL"><rect x="-6" y="-20" width="5" height="20" rx="2" fill="#3d4a2f"/><rect x="-7" y="-3" width="7" height="4" rx="1.5" fill="#1b1b1b"/></g>
       <g class="legR"><rect x="1" y="-20" width="5" height="20" rx="2" fill="#3d4a2f"/><rect x="0" y="-3" width="7" height="4" rx="1.5" fill="#1b1b1b"/></g>
@@ -99,6 +95,11 @@
       <rect x="-8" y="-52" width="16" height="3" rx="1.5" fill="#fff"/>
       <circle cx="-5" cy="-61" r="2.6" fill="#fff"/>
       <circle cx="-2.2" cy="-46" r=".9" fill="#222"/><circle cx="2.2" cy="-46" r=".9" fill="#222"/>`;
+  function soldier(i) {
+    const g = el("g", { class: "soldier" });
+    el("ellipse", { class: "halo", cx: 0, cy: -30, rx: 17, ry: 36, fill: "#f4c95d", opacity: 0 }, g);
+    const body = el("g", { class: "body" }, g);
+    body.innerHTML = SOLDIER;
     const label = el("g", { class: "label" }, g);
     el("rect", { class: "hit", x: -27, y: -70, width: 54, height: 98, fill: "transparent" }, g);
     const t = el("text", { x: 0, y: 17, "text-anchor": "middle", class: "name" }, label);
@@ -131,8 +132,8 @@
     svg = el("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "xMidYMax meet", class: "scene-svg" });
     svg.innerHTML = BACKDROP + `<g id="title" opacity="0"><text x="${W / 2}" y="${104}" text-anchor="middle" class="s-kicker"></text></g>` + EVO;
     root.prepend(svg);
-    evo = svg.querySelector("#evo"); ramp = svg.querySelector("#ramp");
-    wheels = [...svg.querySelectorAll(".wheel")]; beam = svg.querySelector("#beamPoly"); hatch = svg.querySelector("#hatchLight");
+    evo = svg.querySelector(".evo"); ramp = svg.querySelector(".ramp");
+    wheels = [...svg.querySelectorAll(".wheel")]; beam = svg.querySelector(".beamPoly"); hatch = svg.querySelector(".hatchLight");
     title = svg.querySelector("#title"); tracks = svg.querySelector("#tracks");
     svg.querySelector(".s-kicker").textContent = opts.title || "";
     const troopLayer = el("g", { id: "troops" }, svg);
@@ -257,5 +258,6 @@
     if (root) { const r = root; r.classList.add("gone"); setTimeout(() => r.remove(), 600); root = null; }
   }
 
+  window.ART = { TREE, EVO, SOLDIER, GROUND };     // für die anderen Szenen
   window.Antreten = { show, refresh, hide, isOpen: () => !!root };
 })();

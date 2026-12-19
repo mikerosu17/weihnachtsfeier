@@ -44,6 +44,9 @@ window.CONFIG = {
   // Die Zeit läuft ab dem Öffnen des Kästchens.
   punkte: { richtig: 10, tempoBonus: [5, 4, 3, 2, 1] },
 
+  // iPad-Zeichenseite (zeichnen.html): Prüfwert der PIN. Die PIN selbst steht in LIESMICH.md.
+  zeichnenPin: "e09b714966641e2a2c15fa7dda0eaf42588dd0f137c0638105763fc2feacbf0e",
+
   // Fußzeile der Spieler-Seite
   infos: [
     "🎄 Frohe Weihnachten, Kameraden! 🎖️",
