@@ -15,14 +15,20 @@
   .page h1{font-size:34px;margin-bottom:8px}
   #pPin input{width:240px;text-align:center;font-size:32px;letter-spacing:.3em;padding:14px;border-radius:12px;border:2px solid var(--gold);background:var(--panel2);color:#fff;margin-top:18px}
   #pList{justify-content:flex-start;overflow:auto;touch-action:pan-y}
+  #pStart .who{font-size:clamp(54px,11vw,120px);font-weight:900;color:var(--gold);line-height:1.1;margin:6px 0 34px}
+  #startBtn{width:min(620px,86vw);padding:clamp(30px,6vh,60px) 20px;font-size:clamp(60px,10vw,110px);font-weight:900;letter-spacing:.06em;color:#fff;border:0;border-radius:34px;background:linear-gradient(#35c465,#168a3d);box-shadow:0 12px 0 #0d5c28,0 20px 40px rgba(0,0,0,.45)}
+  #startBtn:active{transform:translateY(8px);box-shadow:0 4px 0 #0d5c28}
+  #backBtn{position:fixed;left:16px;bottom:calc(env(safe-area-inset-bottom) + 14px);padding:13px 18px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--muted)}
+  #big{position:fixed;inset:0;z-index:4;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;background:#0b1020;color:#fff;font-size:clamp(46px,8.5vw,104px);font-weight:900;line-height:1.15}
+  #big.on{display:flex}
   .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;width:100%;max-width:980px;margin-top:20px}
   .names button{font-size:21px;font-weight:800;padding:24px 8px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:#fff}
   .names button:disabled{opacity:.4;background:#1d3a2b}
   #net{position:fixed;left:0;right:0;text-align:center;pointer-events:none;top:calc(env(safe-area-inset-top) + 4px);font-size:13px;color:var(--muted);z-index:5}
   #pDraw{justify-content:flex-start;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 10px)}
   .top{display:flex;align-items:center;gap:18px;width:100%;max-width:1200px;min-height:62px}
-  .top .task{flex:1;text-align:left;font-size:20px;font-weight:700}
-  #clock{font-size:52px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--gold);min-width:90px;text-align:right}
+  .top .task{flex:1;text-align:left;font-size:clamp(24px,3.4vw,36px);font-weight:800}
+  #clock{font-size:52px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--gold);min-width:130px;text-align:right;white-space:nowrap}
   #clock.hot{color:var(--red)}
   #paper{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
   canvas{background:#fff;border-radius:10px;touch-action:none;box-shadow:0 0 0 4px var(--gold)}
@@ -35,19 +41,22 @@
 <div id="net"></div>
 <div class="page on" id="pPin"><h1>🔒 Nur für den Spielleiter</h1><p class="muted">PIN eingeben</p>
   <input id="pin" inputmode="numeric" type="password" autocomplete="off" maxlength="8"></div>
-<div class="page" id="pList"><h1>🎨 Wer zeichnet?</h1><p class="muted" id="cnt"></p><div class="names" id="names"></div></div>
+<div class="page" id="pList"><h1>🎨 Wer ist dran?</h1><p class="muted" id="cnt"></p><div class="names" id="names"></div></div>
+<div class="page" id="pStart"><p class="muted" style="font-size:26px">Du bist dran:</p><div class="who" id="startWho"></div>
+  <button id="startBtn">START</button><button id="backBtn">◀ andere Person wählen</button></div>
 <div class="page" id="pDraw">
   <div class="top"><div class="task" id="task"></div><div id="clock">30</div></div>
   <div id="paper"><canvas id="cv" width="1600" height="1000"></canvas></div>
   <div class="acts" id="acts"></div>
 </div>
+<div id="big"></div>
 <script src="config.js"></script>
 <script src="core.js"></script>
 <script>
 (function () {
   "use strict";
   const { C, ROOM, PLAYERS, h, connectBilder, toast, qs } = WIE;
-  const $ = (id) => document.getElementById(id), SEK = 30;
+  const $ = (id) => document.getElementById(id), SEK = 30, AUFGABE = "Zeichne einen MTPz\u00a0EVO!", LESEN = 2500;   // Aufgabe erst groß zeigen, dann läuft die Uhr
   const FINGER = qs.get("finger") === "1";            // nur zum Testen ohne Pencil
   const OPEN_KEY = "evo-offen-" + ROOM;                // noch nicht bestätigte Uploads, überlebt ein Neuladen
   const page = (id) => document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === id));
@@ -94,24 +103,25 @@
   addEventListener("resize", fit);
   function beep(f, d) { if (!audio) return; const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime; o.frequency.value = f; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + d); }
 
-  function start(p) {
-    who = p; state = "ready"; page("pDraw"); clear(); fit();
-    cv.classList.add("locked");
-    $("task").textContent = p + ": Zeichne einen Evo! Du hast " + SEK + " Sekunden.";
-    $("clock").textContent = SEK; $("clock").className = "";
-    $("acts").replaceChildren(h("button", { class: "btn ghost", text: "◀ Zurück", style: "flex:0 0 160px", onclick: () => { state = "idle"; page("pList"); list(); } }),
-      h("button", { class: "btn gold", text: "▶ Start", onclick: go }));
-  }
-  function go() {
+  // Der Spielleiter hat gewählt: Startseite mit dem großen grünen Knopf. Die Aufgabe bleibt noch geheim.
+  function start(p) { who = p; state = "ready"; clear(); $("startWho").textContent = p; page("pStart"); }
+  $("backBtn").onclick = () => { if (state !== "ready") return; state = "idle"; page("pList"); list(); };
+  $("startBtn").onclick = () => {
+    if (state !== "ready") return;
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (_) {}
-    clear(); state = "draw"; beeped = 0; last = pid = null; cv.classList.remove("locked");
-    $("acts").replaceChildren();
+    state = "read"; page("pDraw"); clear(); fit(); cv.classList.add("locked");
+    $("task").textContent = AUFGABE; $("clock").textContent = "⏱ " + SEK; $("clock").className = ""; $("acts").replaceChildren();
+    $("big").textContent = AUFGABE; $("big").classList.add("on");
+    setTimeout(go, LESEN);
+  };
+  function go() {
+    $("big").classList.remove("on"); state = "draw"; beeped = 0; last = pid = null; cv.classList.remove("locked"); beep(660, .25);
     endAt = performance.now() + SEK * 1000;
     clearInterval(timer); timer = setInterval(tick, 50);
   }
   function tick() {
     const left = Math.max(0, endAt - performance.now()), s = Math.ceil(left / 1000);
-    $("clock").textContent = s; $("clock").className = s <= 5 ? "hot" : "";
+    $("clock").textContent = "⏱ " + s; $("clock").className = s <= 5 ? "hot" : "";
     if (s <= 5 && s > 0 && beeped !== s) { beeped = s; beep(880, .15); }
     if (left > 0) return;
     clearInterval(timer); state = "locked"; last = pid = null; cv.classList.add("locked"); beep(440, .6);
