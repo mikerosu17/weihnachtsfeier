@@ -14,6 +14,10 @@
   .page.on{display:flex}
   .page h1{font-size:34px;margin-bottom:8px}
   #pPin input{width:240px;text-align:center;font-size:32px;letter-spacing:.3em;padding:14px;border-radius:12px;border:2px solid var(--gold);background:var(--panel2);color:#fff;margin-top:18px}
+  #pPin{justify-content:flex-start;padding-top:max(16vh,calc(env(safe-area-inset-top) + 60px))}
+  #pinForm{display:flex;flex-direction:column;align-items:center;gap:16px}
+  #pinOk{margin:0;width:240px;font-size:22px;padding:16px}
+  #pinMsg{min-height:30px;margin-top:16px;font-size:20px;font-weight:700;color:#ff8a95}
   #pList{justify-content:flex-start;overflow:auto;touch-action:pan-y}
   #pStart .who{font-size:clamp(54px,11vw,120px);font-weight:900;color:var(--gold);line-height:1.1;margin:6px 0 34px}
   #startBtn{width:min(620px,86vw);padding:clamp(30px,6vh,60px) 20px;font-size:clamp(60px,10vw,110px);font-weight:900;letter-spacing:.06em;color:#fff;border:0;border-radius:34px;background:linear-gradient(#35c465,#168a3d);box-shadow:0 12px 0 #0d5c28,0 20px 40px rgba(0,0,0,.45)}
@@ -40,7 +44,8 @@
 <body>
 <div id="net"></div>
 <div class="page on" id="pPin"><h1>🔒 Nur für den Spielleiter</h1><p class="muted">PIN eingeben</p>
-  <input id="pin" inputmode="numeric" type="password" autocomplete="off" maxlength="8"></div>
+  <form id="pinForm"><input id="pin" inputmode="numeric" type="password" autocomplete="off" maxlength="4">
+  <button class="btn" id="pinOk" type="submit">✓ Bestätigen</button></form><p id="pinMsg" role="alert"></p></div>
 <div class="page" id="pList"><h1>🎨 Wer ist dran?</h1><p class="muted" id="cnt"></p><div class="names" id="names"></div></div>
 <div class="page" id="pStart"><p class="muted" style="font-size:26px">Du bist dran:</p><div class="who" id="startWho"></div>
   <button id="startBtn">START</button><button id="backBtn">◀ andere Person wählen</button></div>
@@ -50,8 +55,8 @@
   <div class="acts" id="acts"></div>
 </div>
 <div id="big"></div>
-<script src="config.js"></script>
-<script src="core.js"></script>
+<script src="config.js?v=3"></script>
+<script src="core.js?v=3"></script>
 <script>
 (function () {
   "use strict";
@@ -78,12 +83,18 @@
 
   /* ---------- PIN ---------- */
   async function sha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("evo|" + t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
-  $("pin").addEventListener("input", async () => {
-    const v = $("pin").value;
-    if (v.length < 4) return;
-    if (await sha(v) === C.zeichnenPin) { $("pin").blur(); sessionStorage.setItem("evo-pin", "1"); list(); page("pList"); }
-    else if (v.length >= 6) { $("pin").value = ""; toast("Falsche PIN"); }
-  });
+  async function pruefen() {
+    const v = $("pin").value.trim();
+    if (v.length < 4) { $("pinMsg").textContent = "Bitte alle 4 Ziffern eingeben."; return; }
+    let ok = false;
+    try { ok = await sha(v) === C.zeichnenPin; } catch (_) { $("pinMsg").textContent = "Dieser Browser kann die PIN nicht prüfen. Bitte Safari verwenden."; return; }
+    if ($("pin").value.trim() !== v) return;             // inzwischen weitergetippt
+    if (!ok) { $("pin").value = ""; $("pinMsg").textContent = "Falsche PIN. Bitte nochmals eingeben."; return; }
+    $("pinMsg").textContent = ""; $("pin").value = ""; $("pin").blur(); try { sessionStorage.setItem("evo-pin", "1"); } catch (_) {}
+    list(); page("pList");
+  }
+  $("pin").addEventListener("input", () => { if ($("pin").value.trim().length >= 4) pruefen(); else if ($("pin").value) $("pinMsg").textContent = ""; });
+  $("pinForm").addEventListener("submit", (e) => { e.preventDefault(); pruefen(); });
   if (sessionStorage.getItem("evo-pin")) page("pList");
 
   /* ---------- Liste ---------- */
