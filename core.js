@@ -43,7 +43,7 @@
       view: null, viewTs: 0, round: null, rv: { 2: {}, 3: {}, 4: {} }, solved: { 2: {}, 3: {} },
       standings: {}, overview: null, own: {}, tie: [], finals: {}, codes: {} };
   }
-  const VIEWS = ["standing", "overview", "intro", "round", "whom", "art", "artists", "final", "code", "end"];
+  const VIEWS = ["standing", "overview", "intro", "round", "art", "artists", "final", "code", "end"];
   const isName = (n) => typeof n === "string" && NAMES.includes(n);
   const isPlayer = (n) => isName(n) && n !== C.spielleiter;
   const isBox = (b) => Number.isInteger(b) && b >= 0 && b < NBOX;
@@ -119,7 +119,13 @@
         if (R && R.stage === "open" && e.g === R.g && e.q === R.q) R.stage = "closed";
         break;
       case "reopen":   // versehentlich geschlossen
-        if (R && R.stage === "closed") R.stage = "open";
+        if (R && R.stage === "closed" && !R.recall) R.stage = "open";
+        break;
+      case "recall":   // Spiel 3: geschlossene Behauptung für die Auflösung am Schluss noch einmal zeigen
+        if (e.g === 3 && !(R && R.stage === "open") && S.rv[3][e.q]) {
+          S.round = { g: 3, q: e.q, no: e.no | 0 || e.q + 1, stage: "closed", openTs: ts, count: 0, recall: true };
+          S.view = { v: "round" }; S.viewTs = ts;
+        }
         break;
       case "solve":    // pts = Punkte pro Spieler in dieser Runde
         if (R && R.stage === "closed" && R.g !== 4 && isObj(e.pts)) {
@@ -138,7 +144,7 @@
       case "standing":
         if ([1, 2, 3].includes(e.n) && Array.isArray(e.r)) {
           S.standings[e.n] = e.r.slice(0, 20).map(safeEntry);
-          S.view = { v: "standing", n: e.n }; S.viewTs = ts;
+          S.view = { v: "standing", n: e.n, k: 0 }; S.viewTs = ts;   // k = wie viele Plätze (von hinten) schon aufgedeckt sind
         }
         break;
       case "view":
@@ -153,8 +159,8 @@
           S.view = { v: e.v, n: e.n | 0, s: e.s | 0, g: e.g | 0 }; S.viewTs = ts;
         }
         break;
-      case "skip":     // Einlaufen der Rangliste überspringen
-        if (S.view && S.view.v === "standing") S.view.done = true;
+      case "rank":     // Zwischenplatzierung: Platz für Platz per Klick
+        if (S.view && S.view.v === "standing" && Number.isInteger(e.k)) S.view.k = Math.max(0, Math.min(S.standings[S.view.n].length, e.k));
         break;
       case "code":
         if (isName(e.who) && typeof e.name === "string") S.codes[e.who] = e.name.slice(0, 40);
@@ -280,9 +286,6 @@
     return { name: isName(x && x.name) ? x.name : "?", points: Number.isFinite(x && x.points) ? x.points : 0,
       delta: x && Number.isInteger(x.delta) ? x.delta : null, tie: x && typeof x.tie === "string" ? x.tie.slice(0, 60) : null };
   }
-  // Einlaufen der Zwischenplatzierung: kurzer Trommelwirbel, dann Platz 13 … 1 (zusammen ca. 10 s)
-  const LEAD = 1600, STEP = 680;
-  const rowAt = (place, P) => LEAD + (P - place) * STEP;
 
   /* Übersicht nach Spiel 1: Reim → gemeinter Offizier → wer lag richtig */
   function overviewView(boxes) {
@@ -342,5 +345,5 @@
     clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 4000);
   }
 
-  window.WIE = { C, ROOM, MODE, NAMES, PLAYERS, NBOX, FINALE, h, fresh, reduce, connect, connectBilder, openLog, doneCount, suspense, fmtPts, rowAt, overviewView, confetti, snow, toast, qs };
+  window.WIE = { C, ROOM, MODE, NAMES, PLAYERS, NBOX, FINALE, h, fresh, reduce, connect, connectBilder, openLog, doneCount, suspense, fmtPts, overviewView, confetti, snow, toast, qs };
 })();
