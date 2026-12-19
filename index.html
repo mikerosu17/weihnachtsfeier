@@ -109,7 +109,7 @@
   let pending = false, later = 0;
   // Später noch einmal zeichnen (z. B. nach dem Trommelwirbel)
   function again(ms) { clearTimeout(later); later = setTimeout(render, ms + 20); }
-  const TITEL = { 1: "🎁 Wer ist es? 🎄", 2: "🗳️ Truppenabstimmung", 3: "🤔 Wahr oder erfunden?", 4: "🎨 Evo-Kunstwerk", 5: "🎄 Frohe Weihnachten! 🎄" };
+  const TITEL = { 1: "🎁 Wer ist es? 🎄", 2: "🗳️ Abstimmung", 3: "🤔 Fakt oder erfunden?", 4: "🎨 Evo-Kunstwerk", 5: "🎄 Frohe Weihnachten! 🎄" };
   const look = (t, sub) => h("section", { class: "card look" }, h("div", { class: "look-ico", text: "👀" }), h("h2", { text: t || "Schau auf die Leinwand!" }), sub ? h("p", { class: "muted", text: sub }) : null);
   const bigCard = (ico, big, sub, cls) => h("section", { class: "card look " + (cls || "") }, h("div", { class: "look-ico", text: ico }), h("div", { class: "look-big", text: big }), sub ? h("p", { class: "muted", text: sub }) : null);
   const ROUND_INFO = (S, R) => { const n = Object.keys(S.rv[R.g][R.q] || {}).length; return n + " / " + PLAYERS.length + " haben abgestimmt"; };
@@ -174,7 +174,7 @@
       const btn = (val, text, cls, off) => h("button", { class: cls + (val === mine ? " sel" : ""), text, disabled: !open || off, onclick: () => cast(val) });
       if (!me) kids.push(h("p", { class: "muted", text: "Du bist nicht angemeldet." }));
       else if (R.g === 2) kids.push(h("div", { class: "picks" }, NAMES.map((n) => btn(n, n, "pick"))));
-      else if (R.g === 3) kids.push(h("div", { class: "two" }, btn("wahr", "✅ Wahr", "pick huge"), btn("erfunden", "❌ Erfunden", "pick huge")));
+      else if (R.g === 3) kids.push(h("div", { class: "two" }, btn("wahr", "✅ Fakt", "pick huge"), btn("erfunden", "❌ Erfunden", "pick huge")));
       else kids.push(h("div", { class: "nums" }, Array.from({ length: R.count }, (_, i) => btn(i + 1, String(i + 1), "pick num" + (S.own[me] === i + 1 ? " own" : ""), S.own[me] === i + 1))),
         S.own[me] ? h("p", { class: "small", style: "text-align:center;margin-top:8px", text: "Nr. " + S.own[me] + " ist deine eigene Zeichnung und daher gesperrt." }) : null);
       kids.push(h("div", { class: "cast" + (mine != null ? " ok" : ""), text: !open ? (mine != null ? "🔒 Abgestimmt ✓ Die Runde ist geschlossen." : "🔒 Die Runde ist geschlossen.") : mine != null ? "Abgestimmt ✓" : "Tippe deine Wahl an." }));
